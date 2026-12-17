@@ -3,27 +3,124 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Puntos Mate — Tareas y Canjes</title>
+  <title>Puntos de Matemática</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; background: #f8fafc; color: #0f172a; }
-    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-    button { cursor: pointer; border: none; border-radius: 6px; padding: 0.45rem 0.8rem; background: #2563eb; color: #fff; font-weight: 600; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 920px;
+      margin: 1rem auto;
+      padding: 0 1rem 3rem;
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    h1 { margin-bottom: 0.25rem; }
+    h2 { margin-top: 0; font-size: 1.15rem; }
+    .card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+    .col { display: flex; flex-direction: column; gap: 0.5rem; }
+    .item {
+      padding: 0.75rem 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .item:last-child { border-bottom: none; }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 0.5rem 0.9rem;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
     button.secondary { background: #e2e8f0; color: #0f172a; }
     button.success { background: #16a34a; }
-    input, select { padding: 0.45rem 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; }
-    .badge { background: #dbeafe; color: #1e40af; padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; }
+    button.danger { background: #dc2626; }
+    button.warning { background: #d97706; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    input, select, textarea {
+      padding: 0.5rem 0.65rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    textarea { width: 100%; resize: vertical; }
+    .badge {
+      display: inline-block;
+      background: #dbeafe;
+      color: #1e40af;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .badge.role-admin { background: #fef3c7; color: #92400e; }
+    .badge.role-teacher { background: #dcfce7; color: #166534; }
+    .badge.status-pending { background: #fef9c3; color: #854d0e; }
+    .badge.status-approved { background: #dcfce7; color: #166534; }
+    .badge.status-rejected { background: #fee2e2; color: #991b1b; }
+    .badge.open-yes { background: #dcfce7; color: #166534; }
+    .badge.open-no { background: #fee2e2; color: #991b1b; }
+    .muted { color: #64748b; font-size: 0.88rem; }
+    .hidden { display: none !important; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 100;
+    }
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 500px;
+      width: 100%;
+      padding: 1.25rem;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    }
+    .option-label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.55rem 0.7rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .option-label input { margin: 0; }
   </style>
 </head>
 <body>
   <h1>Puntos de Matemática</h1>
+  <p class="muted" id="subtitle">Cargando plataforma...</p>
 
+  <!-- Selector de usuario activo -->
   <div class="card">
     <div class="row">
-      <div>
-        <label>Usuario activo (prueba rápida): </label>
+      <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+        <label for="userSelect"><strong>Usuario activo:</strong></label>
         <select id="userSelect"></select>
+        <span class="badge" id="roleBadge">-</span>
       </div>
       <div>
         <span class="badge" id="pointsBadge">Saldo: 0 pts</span>
@@ -31,28 +128,114 @@
     </div>
   </div>
 
-  <div class="card">
-    <h2>Nueva tarea (Docente)</h2>
-    <div class="row">
-      <input id="taskTitle" type="text" placeholder="Ej: Guía de funciones lineales" style="flex:1; min-width: 200px;" />
-      <input id="taskPoints" type="number" min="1" value="10" style="width: 90px;" />
-      <button onclick="createAssignment()">Crear tarea</button>
+  <!-- Panel Admin: Gestión de roles y usuarios -->
+  <div class="card hidden" id="adminPanel">
+    <h2>Administrar roles y usuarios (Solo Admin)</h2>
+    <div class="row" style="margin-bottom:0.75rem;">
+      <input id="newUserName" type="text" placeholder="Nombre del nuevo alumno o profe" style="flex:1; min-width:180px;" />
+      <select id="newUserRole">
+        <option value="student">Estudiante</option>
+        <option value="teacher">Profesor</option>
+      </select>
+      <button onclick="createUser()">Agregar usuario</button>
+    </div>
+    <div id="usersAdminList"></div>
+  </div>
+
+  <!-- Panel Docente / Admin: Crear / precargar actividad -->
+  <div class="card hidden" id="createTaskPanel">
+    <h2>Nueva actividad (Profesor / Admin)</h2>
+    <div class="col">
+      <div class="row">
+        <input id="taskTitle" type="text" placeholder="Título (Ej: Guía de funciones lineales)" style="flex:2; min-width:180px;" />
+        <input id="taskPoints" type="number" min="1" value="10" style="width:90px;" title="Puntos" />
+        <select id="taskType" onchange="toggleTaskTypeFields()">
+          <option value="file">Adjuntar archivo / enlace</option>
+          <option value="multiple_choice">Multiple Choice</option>
+        </select>
+      </div>
+
+      <div class="row" style="justify-content:flex-start; gap:1rem;">
+        <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
+          <label for="taskDueAt"><strong>Límite de entrega:</strong></label>
+          <input id="taskDueAt" type="datetime-local" />
+          <button type="button" class="secondary" onclick="clearDueAt()">Sin límite</button>
+        </div>
+
+        <label style="display:flex; align-items:center; gap:0.4rem; cursor:pointer;">
+          <input id="taskIsOpen" type="checkbox" checked />
+          <span><strong>Habilitada desde el inicio</strong> (desmarcá para precargar cerrada)</span>
+        </label>
+      </div>
+
+      <textarea id="taskDesc" rows="2" placeholder="Consigna o aclaraciones (opcional)"></textarea>
+
+      <!-- Campos extra si es Multiple Choice -->
+      <div id="mcFields" class="col hidden" style="background:#f8fafc; padding:0.75rem; border-radius:8px; border:1px solid #e2e8f0;">
+        <input id="mcQuestion" type="text" placeholder="Pregunta del multiple choice" />
+        <input id="mcOpt0" type="text" placeholder="Opción A" />
+        <input id="mcOpt1" type="text" placeholder="Opción B" />
+        <input id="mcOpt2" type="text" placeholder="Opción C" />
+        <input id="mcOpt3" type="text" placeholder="Opción D" />
+        <div class="row" style="justify-content:flex-start;">
+          <label for="mcCorrect"><strong>Respuesta correcta:</strong></label>
+          <select id="mcCorrect">
+            <option value="0">Opción A</option>
+            <option value="1">Opción B</option>
+            <option value="2">Opción C</option>
+            <option value="3">Opción D</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <button onclick="createAssignment()">Guardar actividad</button>
+      </div>
     </div>
   </div>
 
+  <!-- Actividades disponibles -->
   <div class="card">
-    <h2>Tareas disponibles</h2>
+    <h2>Actividades</h2>
     <div id="assignmentsList"></div>
   </div>
 
-  <div class="card">
-    <h2>Entregas para revisar (Docente)</h2>
+  <!-- Entregas para revisar (Profesor / Admin) -->
+  <div class="card hidden" id="reviewPanel">
+    <h2>Entregas para revisar (Profesor / Admin)</h2>
     <div id="submissionsList"></div>
   </div>
 
+  <!-- Canjes -->
   <div class="card">
-    <h2>Canjes</h2>
+    <h2>Tienda de Canjes</h2>
     <div id="rewardsList"></div>
+  </div>
+
+  <!-- Modal de entrega segura -->
+  <div id="submitModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h2 id="modalTitle">Entregar actividad</h2>
+      <p class="muted" id="modalDesc"></p>
+      <p class="muted" id="modalDeadline" style="font-weight:600;"></p>
+
+      <!-- Entrega por enlace / archivo -->
+      <div id="modalFileBox" class="col hidden">
+        <label for="evidenceInput"><strong>Enlace del archivo (Google Drive, foto, PDF, etc.) o nota:</strong></label>
+        <input id="evidenceInput" type="text" placeholder="https://drive.google.com/..." />
+      </div>
+
+      <!-- Entrega Multiple Choice -->
+      <div id="modalMcBox" class="col hidden">
+        <p id="modalMcQuestion" style="font-weight:600; margin:0.25rem 0;"></p>
+        <div id="modalMcOptions" class="col"></div>
+      </div>
+
+      <div class="row" style="margin-top:1rem; justify-content:flex-end;">
+        <button type="button" class="secondary" onclick="closeSubmitModal()">Cancelar</button>
+        <button type="button" class="success" onclick="confirmSubmit()">Confirmar entrega</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -62,52 +245,258 @@
 
     let users = [];
     let currentUser = null;
+    let activeTaskForModal = null;
+
+    function roleLabel(role) {
+      if (role === "admin") return "Admin";
+      if (role === "teacher") return "Profesor";
+      return "Estudiante";
+    }
+
+    function formatDateTime(isoString) {
+      if (!isoString) return "";
+      const d = new Date(isoString);
+      if (Number.isNaN(d.getTime())) return "";
+      return d.toLocaleString("es-AR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function isPastDeadline(task) {
+      if (!task.due_at) return false;
+      return new Date() > new Date(task.due_at);
+    }
+
+    function canStudentSubmit(task) {
+      return Boolean(task.is_open) && !isPastDeadline(task);
+    }
+
+    function toggleTaskTypeFields() {
+      const type = document.getElementById("taskType").value;
+      document.getElementById("mcFields").classList.toggle("hidden", type !== "multiple_choice");
+    }
+
+    function clearDueAt() {
+      document.getElementById("taskDueAt").value = "";
+    }
 
     async function init() {
-      const { data: usersData, error } = await db.from("users").select("*").order("full_name");
-      if (error) return alert("Error cargando usuarios: " + error.message);
-      users = usersData || [];
-
-      const select = document.getElementById("userSelect");
-      select.innerHTML = users.map(u => `<option value="${u.id}">${u.full_name} (${u.role})</option>`).join("");
-      select.onchange = () => setCurrentUser(select.value);
-
+      await loadUsers();
       if (users.length > 0) {
-        await setCurrentUser(users[0].id);
+        const savedId = localStorage.getItem("emath_user_id");
+        const exists = users.find(u => u.id === savedId);
+        await setCurrentUser(exists ? exists.id : users[0].id);
       } else {
-        document.getElementById("pointsBadge").textContent = "Creá usuarios en SQL primero";
+        document.getElementById("subtitle").textContent = "No hay usuarios cargados en Supabase todavía.";
       }
       await refreshAll();
+    }
+
+    async function loadUsers() {
+      const { data, error } = await db.from("users").select("*").order("full_name");
+      if (error) {
+        alert("Error cargando usuarios: " + error.message);
+        return;
+      }
+      users = data || [];
+      const select = document.getElementById("userSelect");
+      select.innerHTML = users
+        .map(u => `<option value="${u.id}">${u.full_name} (${roleLabel(u.role)})</option>`)
+        .join("");
+      select.onchange = async () => {
+        await setCurrentUser(select.value);
+        await refreshAll();
+      };
     }
 
     async function setCurrentUser(id) {
       const { data } = await db.from("users").select("*").eq("id", id).single();
       currentUser = data;
+      localStorage.setItem("emath_user_id", id);
+      document.getElementById("userSelect").value = id;
+
+      const isAdmin = currentUser?.role === "admin";
+      const isTeacher = currentUser?.role === "teacher" || isAdmin;
+
+      const roleBadge = document.getElementById("roleBadge");
+      roleBadge.textContent = roleLabel(currentUser?.role);
+      roleBadge.className = "badge role-" + (currentUser?.role || "student");
+
       document.getElementById("pointsBadge").textContent = `Saldo: ${currentUser?.points_balance ?? 0} pts`;
+      document.getElementById("subtitle").textContent =
+        `Sesión activa como ${currentUser?.full_name || ""}`;
+
+      document.getElementById("adminPanel").classList.toggle("hidden", !isAdmin);
+      document.getElementById("createTaskPanel").classList.toggle("hidden", !isTeacher);
+      document.getElementById("reviewPanel").classList.toggle("hidden", !isTeacher);
+    }
+
+    async function createUser() {
+      const full_name = document.getElementById("newUserName").value.trim();
+      const role = document.getElementById("newUserRole").value;
+      if (!full_name) return alert("Escribí un nombre.");
+      const { error } = await db.from("users").insert({ full_name, role, points_balance: 0 });
+      if (error) return alert("Error creando usuario: " + error.message);
+      document.getElementById("newUserName").value = "";
+      await loadUsers();
+      await refreshAll();
+    }
+
+    async function updateUserRole(userId, newRole) {
+      const { error } = await db.from("users").update({ role: newRole }).eq("id", userId);
+      if (error) return alert("Error cambiando rol: " + error.message);
+      await loadUsers();
+      if (currentUser?.id === userId) await setCurrentUser(userId);
+      await refreshAll();
     }
 
     async function createAssignment() {
       const title = document.getElementById("taskTitle").value.trim();
       const points_reward = parseInt(document.getElementById("taskPoints").value, 10);
-      if (!title || !points_reward) return;
+      const task_type = document.getElementById("taskType").value;
+      const dueRaw = document.getElementById("taskDueAt").value;
+      const is_open = document.getElementById("taskIsOpen").checked;
+      const description = document.getElementById("taskDesc").value.trim();
 
-      const { error } = await db.from("assignments").insert({ title, points_reward });
-      if (error) return alert("Error: " + error.message);
+      if (!title || !points_reward) return alert("Completá título y puntos.");
+
+      const payload = {
+        title,
+        points_reward,
+        task_type,
+        description,
+        is_open,
+        due_at: dueRaw ? new Date(dueRaw).toISOString() : null
+      };
+
+      if (task_type === "multiple_choice") {
+        const mc_question = document.getElementById("mcQuestion").value.trim();
+        const opts = [
+          document.getElementById("mcOpt0").value.trim(),
+          document.getElementById("mcOpt1").value.trim(),
+          document.getElementById("mcOpt2").value.trim(),
+          document.getElementById("mcOpt3").value.trim()
+        ];
+        const mc_correct_index = parseInt(document.getElementById("mcCorrect").value, 10);
+
+        if (!mc_question || opts.some(o => !o)) {
+          return alert("Completá la pregunta y las 4 opciones.");
+        }
+        payload.mc_question = mc_question;
+        payload.mc_options = opts;
+        payload.mc_correct_index = mc_correct_index;
+      }
+
+      const { error } = await db.from("assignments").insert(payload);
+      if (error) return alert("Error creando actividad: " + error.message);
+
       document.getElementById("taskTitle").value = "";
+      document.getElementById("taskDesc").value = "";
+      document.getElementById("taskDueAt").value = "";
+      document.getElementById("taskIsOpen").checked = true;
+      document.getElementById("mcQuestion").value = "";
+      ["mcOpt0", "mcOpt1", "mcOpt2", "mcOpt3"].forEach(id => document.getElementById(id).value = "");
       await refreshAll();
     }
 
-    async function submitTask(assignmentId) {
-      if (!currentUser) return;
-      const evidence_url = prompt("Pegá enlace o aclaración de tu entrega (opcional):") || "";
-      const { error } = await db.from("submissions").insert({
-        assignment_id: assignmentId,
+    async function toggleAssignmentOpen(taskId, nextOpenState) {
+      const { error } = await db
+        .from("assignments")
+        .update({ is_open: nextOpenState })
+        .eq("id", taskId);
+      if (error) return alert("No se pudo cambiar el estado: " + error.message);
+      await refreshAll();
+    }
+
+    function openSubmitModal(task) {
+      if (!canStudentSubmit(task)) {
+        return alert("Esta actividad está cerrada o ya venció el límite de entrega.");
+      }
+
+      activeTaskForModal = task;
+      document.getElementById("modalTitle").textContent = task.title;
+      document.getElementById("modalDesc").textContent = task.description || "";
+      document.getElementById("modalDeadline").textContent = task.due_at
+        ? `Límite de entrega: ${formatDateTime(task.due_at)}`
+        : "Sin límite de fecha y hora.";
+
+      const fileBox = document.getElementById("modalFileBox");
+      const mcBox = document.getElementById("modalMcBox");
+
+      if (task.task_type === "multiple_choice") {
+        fileBox.classList.add("hidden");
+        mcBox.classList.remove("hidden");
+        document.getElementById("modalMcQuestion").textContent = task.mc_question || "";
+        const opts = Array.isArray(task.mc_options) ? task.mc_options : [];
+        document.getElementById("modalMcOptions").innerHTML = opts.map((opt, idx) => `
+          <label class="option-label">
+            <input type="radio" name="mcChoice" value="${idx}" />
+            <span>${opt}</span>
+          </label>
+        `).join("");
+      } else {
+        mcBox.classList.add("hidden");
+        fileBox.classList.remove("hidden");
+        document.getElementById("evidenceInput").value = "";
+      }
+
+      document.getElementById("submitModal").classList.remove("hidden");
+    }
+
+    function closeSubmitModal() {
+      activeTaskForModal = null;
+      document.getElementById("submitModal").classList.add("hidden");
+    }
+
+    async function confirmSubmit() {
+      if (!activeTaskForModal || !currentUser) return;
+
+      const task = activeTaskForModal;
+      if (!canStudentSubmit(task)) {
+        closeSubmitModal();
+        return alert("La actividad cerró o venció el límite antes de confirmar.");
+      }
+
+      const nowIso = new Date().toISOString();
+      const payload = {
+        assignment_id: task.id,
         student_id: currentUser.id,
-        evidence_url,
-        status: "pending"
-      });
-      if (error) return alert("No se pudo enviar (¿ya entregaste esta tarea?): " + error.message);
-      alert("¡Entrega enviada!");
+        status: "pending",
+        submitted_at: nowIso
+      };
+
+      if (task.task_type === "multiple_choice") {
+        const selected = document.querySelector('input[name="mcChoice"]:checked');
+        if (!selected) return alert("Elegí una opción antes de confirmar.");
+        const selectedIdx = parseInt(selected.value, 10);
+        payload.mc_selected_index = selectedIdx;
+        const isRight = selectedIdx === task.mc_correct_index;
+        payload.evidence_url = `Opción ${String.fromCharCode(65 + selectedIdx)} (${isRight ? "Correcta" : "Incorrecta"})`;
+      } else {
+        const url = document.getElementById("evidenceInput").value.trim();
+        if (!url) return alert("Pegá el enlace o una aclaración de tu entrega antes de confirmar.");
+        payload.evidence_url = url;
+      }
+
+      const { error } = await db.from("submissions").insert(payload);
+      if (error) return alert("No se pudo enviar: " + error.message);
+
+      closeSubmitModal();
+      await refreshAll();
+    }
+
+    async function cancelSubmission(submissionId) {
+      if (!confirm("¿Seguro que querés cancelar esta entrega?")) return;
+      const { error } = await db
+        .from("submissions")
+        .delete()
+        .eq("id", submissionId)
+        .eq("status", "pending");
+      if (error) return alert("No se pudo cancelar: " + error.message);
       await refreshAll();
     }
 
@@ -124,6 +513,16 @@
       await db.from("users").update({ points_balance: nuevoSaldo }).eq("id", studentId);
 
       if (currentUser?.id === studentId) await setCurrentUser(studentId);
+      await refreshAll();
+    }
+
+    async function rejectSubmission(subId) {
+      const { error } = await db
+        .from("submissions")
+        .update({ status: "rejected", reviewed_at: new Date().toISOString() })
+        .eq("id", subId)
+        .eq("status", "pending");
+      if (error) return alert("Error al rechazar: " + error.message);
       await refreshAll();
     }
 
@@ -145,33 +544,123 @@
     }
 
     async function refreshAll() {
-      const { data: tasks } = await db.from("assignments").select("*").eq("is_active", true);
-      document.getElementById("assignmentsList").innerHTML = (tasks || []).map(t => `
-        <div class="row" style="padding: 0.4rem 0; border-bottom: 1px solid #f1f5f9;">
-          <span><strong>${t.title}</strong> — +${t.points_reward} pts</span>
-          <button class="secondary" onclick="submitTask('${t.id}')">Entregar</button>
-        </div>
-      `).join("") || "<p>No hay tareas todavía.</p>";
+      const isAdmin = currentUser?.role === "admin";
+      const isTeacher = currentUser?.role === "teacher" || isAdmin;
 
-      const { data: subs } = await db
-        .from("submissions")
-        .select("id, status, evidence_url, student_id, assignments(title, points_reward), users(full_name)")
-        .eq("status", "pending");
+      if (isAdmin) {
+        document.getElementById("usersAdminList").innerHTML = users.map(u => `
+          <div class="row item">
+            <span><strong>${u.full_name}</strong> — ${u.points_balance} pts</span>
+            ${u.id === currentUser.id
+              ? `<span class="badge role-admin">Admin (Vos)</span>`
+              : `<select onchange="updateUserRole('${u.id}', this.value)">
+                  <option value="student" ${u.role === "student" ? "selected" : ""}>Estudiante</option>
+                  <option value="teacher" ${u.role === "teacher" ? "selected" : ""}>Profesor</option>
+                  <option value="admin" ${u.role === "admin" ? "selected" : ""}>Admin</option>
+                </select>`
+            }
+          </div>
+        `).join("");
+      }
 
-      document.getElementById("submissionsList").innerHTML = (subs || []).map(s => `
-        <div class="row" style="padding: 0.4rem 0; border-bottom: 1px solid #f1f5f9;">
-          <span><strong>${s.users?.full_name || "Alumno"}</strong> — ${s.assignments?.title} (+${s.assignments?.points_reward} pts) ${s.evidence_url ? `| ${s.evidence_url}` : ""}</span>
-          <button class="success" onclick="approveSubmission('${s.id}', '${s.student_id}', ${s.assignments?.points_reward || 0})">Aprobar y sumar</button>
-        </div>
-      `).join("") || "<p>No hay entregas pendientes.</p>";
+      // Actividades (si es estudiante, solo ve las habilitadas para no ver actividades precargadas cerradas)
+      let tasksQuery = db.from("assignments").select("*").eq("is_active", true);
+      if (!isTeacher) {
+        tasksQuery = tasksQuery.eq("is_open", true);
+      }
+      const { data: tasks } = await tasksQuery;
 
+      const { data: mySubs } = currentUser
+        ? await db.from("submissions").select("*").eq("student_id", currentUser.id)
+        : { data: [] };
+
+      const subByTask = {};
+      (mySubs || []).forEach(s => { subByTask[s.assignment_id] = s; });
+
+      document.getElementById("assignmentsList").innerHTML = (tasks || []).map(t => {
+        const mySub = subByTask[t.id];
+        const typeText = t.task_type === "multiple_choice" ? "Multiple Choice" : "Archivo / Enlace";
+        const pastLimit = isPastDeadline(t);
+        const deadlineText = t.due_at
+          ? `Límite: ${formatDateTime(t.due_at)}${pastLimit ? " (Vencido)" : ""}`
+          : "Sin límite";
+
+        const openBadge = isTeacher
+          ? `<span class="badge ${t.is_open ? "open-yes" : "open-no"}">${t.is_open ? "Habilitada" : "Deshabilitada"}</span>`
+          : "";
+
+        let actionHtml = "";
+        if (mySub) {
+          const stText = mySub.status === "approved" ? "Aprobada" : mySub.status === "rejected" ? "Rechazada" : "Pendiente";
+          actionHtml = `
+            <span class="badge status-${mySub.status}">${stText}</span>
+            <span class="muted">Entregado: ${formatDateTime(mySub.submitted_at)}</span>
+            ${mySub.status === "pending"
+              ? `<button class="danger" onclick="cancelSubmission('${mySub.id}')">Cancelar entrega</button>`
+              : ""}
+          `;
+        } else if (!t.is_open) {
+          actionHtml = `<span class="muted">Cerrada por el docente</span>`;
+        } else if (pastLimit) {
+          actionHtml = `<span class="muted">Plazo vencido</span>`;
+        } else {
+          const encoded = JSON.stringify(t).replace(/'/g, "&#39;");
+          actionHtml = `<button onclick='openSubmitModal(${encoded})'>Entregar</button>`;
+        }
+
+        const teacherToggleBtn = isTeacher
+          ? `<button class="${t.is_open ? "warning" : "success"}" onclick="toggleAssignmentOpen('${t.id}', ${!t.is_open})">
+              ${t.is_open ? "Deshabilitar" : "Habilitar"}
+            </button>`
+          : "";
+
+        return `
+          <div class="row item">
+            <div style="flex:1; min-width:220px;">
+              <strong>${t.title}</strong> — +${t.points_reward} pts ${openBadge}
+              <div class="muted">${typeText} · ${deadlineText}${t.description ? " · " + t.description : ""}</div>
+            </div>
+            <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+              ${actionHtml}
+              ${teacherToggleBtn}
+            </div>
+          </div>
+        `;
+      }).join("") || "<p class='muted'>No hay actividades disponibles por el momento.</p>";
+
+      // Entregas pendientes para revisar (Profesor / Admin)
+      if (isTeacher) {
+        const { data: subs } = await db
+          .from("submissions")
+          .select("id, status, evidence_url, submitted_at, student_id, assignments(title, points_reward), users(full_name)")
+          .eq("status", "pending")
+          .order("submitted_at", { ascending: false });
+
+        document.getElementById("submissionsList").innerHTML = (subs || []).map(s => `
+          <div class="row item">
+            <div style="flex:1; min-width:220px;">
+              <strong>${s.users?.full_name || "Alumno"}</strong> — ${s.assignments?.title} (+${s.assignments?.points_reward} pts)
+              <div class="muted">Enviado: ${formatDateTime(s.submitted_at)}${s.evidence_url ? ` · ${s.evidence_url}` : ""}</div>
+            </div>
+            <div style="display:flex; gap:0.4rem;">
+              <button class="success" onclick="approveSubmission('${s.id}', '${s.student_id}', ${s.assignments?.points_reward || 0})">Aprobar</button>
+              <button class="danger" onclick="rejectSubmission('${s.id}')">Rechazar</button>
+            </div>
+          </div>
+        `).join("") || "<p class='muted'>No hay entregas pendientes.</p>";
+      }
+
+      // Recompensas
       const { data: rewards } = await db.from("rewards").select("*").eq("is_active", true);
       document.getElementById("rewardsList").innerHTML = (rewards || []).map(r => `
-        <div class="row" style="padding: 0.4rem 0; border-bottom: 1px solid #f1f5f9;">
-          <span><strong>${r.title}</strong> (${r.cost_points} pts) — ${r.description || ""}</span>
+        <div class="row item">
+          <div>
+            <strong>${r.title}</strong> (${r.cost_points} pts)
+            <div class="muted">${r.description || ""}</div>
+          </div>
           <button onclick="redeemReward('${r.id}', ${r.cost_points})">Canjear</button>
         </div>
-      `).join("") || "<p>No hay recompensas cargadas todavía.</p>";
+      `).join("") || "<p class='muted'>No hay recompensas cargadas todavía.</p>";
     }
 
     init();
