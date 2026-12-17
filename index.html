@@ -1,2 +1,180 @@
-const SUPABASE_URL = "https://TU-PROYECTO.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_m72yVe0g-ouWS-2f87JjRw_EmBp5d82";
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Puntos Mate — Tareas y Canjes</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; background: #f8fafc; color: #0f172a; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    button { cursor: pointer; border: none; border-radius: 6px; padding: 0.45rem 0.8rem; background: #2563eb; color: #fff; font-weight: 600; }
+    button.secondary { background: #e2e8f0; color: #0f172a; }
+    button.success { background: #16a34a; }
+    input, select { padding: 0.45rem 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; }
+    .badge { background: #dbeafe; color: #1e40af; padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Puntos de Matemática</h1>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label>Usuario activo (prueba rápida): </label>
+        <select id="userSelect"></select>
+      </div>
+      <div>
+        <span class="badge" id="pointsBadge">Saldo: 0 pts</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Nueva tarea (Docente)</h2>
+    <div class="row">
+      <input id="taskTitle" type="text" placeholder="Ej: Guía de funciones lineales" style="flex:1; min-width: 200px;" />
+      <input id="taskPoints" type="number" min="1" value="10" style="width: 90px;" />
+      <button onclick="createAssignment()">Crear tarea</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Tareas disponibles</h2>
+    <div id="assignmentsList"></div>
+  </div>
+
+  <div class="card">
+    <h2>Entregas para revisar (Docente)</h2>
+    <div id="submissionsList"></div>
+  </div>
+
+  <div class="card">
+    <h2>Canjes</h2>
+    <div id="rewardsList"></div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://mesmtchmcxlothtunhan.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_m72yVe0g-ouWS-2f87JjRw_EmBp5d82";
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let users = [];
+    let currentUser = null;
+
+    async function init() {
+      const { data: usersData, error } = await db.from("users").select("*").order("full_name");
+      if (error) return alert("Error cargando usuarios: " + error.message);
+      users = usersData || [];
+
+      const select = document.getElementById("userSelect");
+      select.innerHTML = users.map(u => `<option value="${u.id}">${u.full_name} (${u.role})</option>`).join("");
+      select.onchange = () => setCurrentUser(select.value);
+
+      if (users.length > 0) {
+        await setCurrentUser(users[0].id);
+      } else {
+        document.getElementById("pointsBadge").textContent = "Creá usuarios en SQL primero";
+      }
+      await refreshAll();
+    }
+
+    async function setCurrentUser(id) {
+      const { data } = await db.from("users").select("*").eq("id", id).single();
+      currentUser = data;
+      document.getElementById("pointsBadge").textContent = `Saldo: ${currentUser?.points_balance ?? 0} pts`;
+    }
+
+    async function createAssignment() {
+      const title = document.getElementById("taskTitle").value.trim();
+      const points_reward = parseInt(document.getElementById("taskPoints").value, 10);
+      if (!title || !points_reward) return;
+
+      const { error } = await db.from("assignments").insert({ title, points_reward });
+      if (error) return alert("Error: " + error.message);
+      document.getElementById("taskTitle").value = "";
+      await refreshAll();
+    }
+
+    async function submitTask(assignmentId) {
+      if (!currentUser) return;
+      const evidence_url = prompt("Pegá enlace o aclaración de tu entrega (opcional):") || "";
+      const { error } = await db.from("submissions").insert({
+        assignment_id: assignmentId,
+        student_id: currentUser.id,
+        evidence_url,
+        status: "pending"
+      });
+      if (error) return alert("No se pudo enviar (¿ya entregaste esta tarea?): " + error.message);
+      alert("¡Entrega enviada!");
+      await refreshAll();
+    }
+
+    async function approveSubmission(subId, studentId, points) {
+      const { error: upErr } = await db
+        .from("submissions")
+        .update({ status: "approved", reviewed_at: new Date().toISOString() })
+        .eq("id", subId)
+        .eq("status", "pending");
+      if (upErr) return alert("Error al aprobar: " + upErr.message);
+
+      const { data: student } = await db.from("users").select("points_balance").eq("id", studentId).single();
+      const nuevoSaldo = (student?.points_balance ?? 0) + points;
+      await db.from("users").update({ points_balance: nuevoSaldo }).eq("id", studentId);
+
+      if (currentUser?.id === studentId) await setCurrentUser(studentId);
+      await refreshAll();
+    }
+
+    async function redeemReward(rewardId, cost) {
+      if (!currentUser) return;
+      if (currentUser.points_balance < cost) return alert("No tenés puntos suficientes.");
+
+      const { error } = await db.from("redemptions").insert({
+        reward_id: rewardId,
+        student_id: currentUser.id,
+        status: "requested"
+      });
+      if (error) return alert("Error al solicitar canje: " + error.message);
+
+      const nuevoSaldo = currentUser.points_balance - cost;
+      await db.from("users").update({ points_balance: nuevoSaldo }).eq("id", currentUser.id);
+      await setCurrentUser(currentUser.id);
+      alert("¡Canje solicitado!");
+    }
+
+    async function refreshAll() {
+      const { data: tasks } = await db.from("assignments").select("*").eq("is_active", true);
+      document.getElementById("assignmentsList").innerHTML = (tasks || []).map(t => `
+        <div class="row" style="padding: 0.4rem 0; border-bottom: 1px solid #f1f5f9;">
+          <span><strong>${t.title}</strong> — +${t.points_reward} pts</span>
+          <button class="secondary" onclick="submitTask('${t.id}')">Entregar</button>
+        </div>
+      `).join("") || "<p>No hay tareas todavía.</p>";
+
+      const { data: subs } = await db
+        .from("submissions")
+        .select("id, status, evidence_url, student_id, assignments(title, points_reward), users(full_name)")
+        .eq("status", "pending");
+
+      document.getElementById("submissionsList").innerHTML = (subs || []).map(s => `
+        <div class="row" style="padding: 0.4rem 0; border-bottom: 1px solid #f1f5f9;">
+          <span><strong>${s.users?.full_name || "Alumno"}</strong> — ${s.assignments?.title} (+${s.assignments?.points_reward} pts) ${s.evidence_url ? `| ${s.evidence_url}` : ""}</span>
+          <button class="success" onclick="approveSubmission('${s.id}', '${s.student_id}', ${s.assignments?.points_reward || 0})">Aprobar y sumar</button>
+        </div>
+      `).join("") || "<p>No hay entregas pendientes.</p>";
+
+      const { data: rewards } = await db.from("rewards").select("*").eq("is_active", true);
+      document.getElementById("rewardsList").innerHTML = (rewards || []).map(r => `
+        <div class="row" style="padding: 0.4rem 0; border-bottom: 1px solid #f1f5f9;">
+          <span><strong>${r.title}</strong> (${r.cost_points} pts) — ${r.description || ""}</span>
+          <button onclick="redeemReward('${r.id}', ${r.cost_points})">Canjear</button>
+        </div>
+      `).join("") || "<p>No hay recompensas cargadas todavía.</p>";
+    }
+
+    init();
+  </script>
+</body>
+</html>
