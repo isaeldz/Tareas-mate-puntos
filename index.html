@@ -9,7 +9,7 @@
     * { box-sizing: border-box; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
-      max-width: 920px;
+      max-width: 940px;
       margin: 1rem auto;
       padding: 0 1rem 3rem;
       background: #f1f5f9;
@@ -80,6 +80,20 @@
     .muted { color: #64748b; font-size: 0.88rem; }
     .hidden { display: none !important; }
 
+    .dropzone {
+      border: 2px dashed #94a3b8;
+      border-radius: 10px;
+      padding: 1rem;
+      text-align: center;
+      background: #f8fafc;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone.dragover {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -93,10 +107,12 @@
     .modal {
       background: #fff;
       border-radius: 14px;
-      max-width: 500px;
+      max-width: 520px;
       width: 100%;
       padding: 1.25rem;
       box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      max-height: 90vh;
+      overflow-y: auto;
     }
     .option-label {
       display: flex;
@@ -128,7 +144,7 @@
     </div>
   </div>
 
-  <!-- Panel Admin: Gestión de roles y usuarios -->
+  <!-- Panel Admin -->
   <div class="card hidden" id="adminPanel">
     <h2>Administrar roles y usuarios (Solo Admin)</h2>
     <div class="row" style="margin-bottom:0.75rem;">
@@ -142,27 +158,27 @@
     <div id="usersAdminList"></div>
   </div>
 
-  <!-- Panel Docente / Admin: Crear / precargar actividad -->
+  <!-- Panel Docente / Admin: Crear actividad -->
   <div class="card hidden" id="createTaskPanel">
     <h2>Nueva actividad (Profesor / Admin)</h2>
     <div class="col">
       <div class="row">
         <input id="taskTitle" type="text" placeholder="Título (Ej: Guía de funciones lineales)" style="flex:2; min-width:180px;" />
-        <input id="taskPoints" type="number" min="1" value="10" style="width:90px;" title="Puntos" />
+        <input id="taskPoints" type="number" min="0" value="10" style="width:90px;" title="Puntos sugeridos" />
         <select id="taskType" onchange="toggleTaskTypeFields()">
           <option value="file">Adjuntar archivo / enlace</option>
           <option value="multiple_choice">Multiple Choice</option>
         </select>
       </div>
 
-      <div class="row" style="justify-content:flex-start; gap:1rem;">
-        <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
-          <label for="taskDueAt"><strong>Límite de entrega:</strong></label>
-          <input id="taskDueAt" type="datetime-local" />
+      <div class="col" style="gap:0.4rem;">
+        <label for="taskDueAt"><strong>Límite de entrega:</strong></label>
+        <div class="row" style="justify-content:flex-start;">
+          <input id="taskDueAt" type="datetime-local" style="flex:1; min-width:220px;" />
           <button type="button" class="secondary" onclick="clearDueAt()">Sin límite</button>
         </div>
 
-        <label style="display:flex; align-items:center; gap:0.4rem; cursor:pointer;">
+        <label style="display:flex; align-items:center; gap:0.4rem; cursor:pointer; margin-top:0.25rem;">
           <input id="taskIsOpen" type="checkbox" checked />
           <span><strong>Habilitada desde el inicio</strong> (desmarcá para precargar cerrada)</span>
         </label>
@@ -170,7 +186,6 @@
 
       <textarea id="taskDesc" rows="2" placeholder="Consigna o aclaraciones (opcional)"></textarea>
 
-      <!-- Campos extra si es Multiple Choice -->
       <div id="mcFields" class="col hidden" style="background:#f8fafc; padding:0.75rem; border-radius:8px; border:1px solid #e2e8f0;">
         <input id="mcQuestion" type="text" placeholder="Pregunta del multiple choice" />
         <input id="mcOpt0" type="text" placeholder="Opción A" />
@@ -194,7 +209,7 @@
     </div>
   </div>
 
-  <!-- Actividades disponibles -->
+  <!-- Actividades -->
   <div class="card">
     <h2>Actividades</h2>
     <div id="assignmentsList"></div>
@@ -202,7 +217,10 @@
 
   <!-- Entregas para revisar (Profesor / Admin) -->
   <div class="card hidden" id="reviewPanel">
-    <h2>Entregas para revisar (Profesor / Admin)</h2>
+    <div class="row" style="margin-bottom:0.5rem;">
+      <h2 style="margin:0;">Entregas de estudiantes</h2>
+      <button type="button" class="secondary" onclick="refreshAll()">Actualizar</button>
+    </div>
     <div id="submissionsList"></div>
   </div>
 
@@ -219,13 +237,17 @@
       <p class="muted" id="modalDesc"></p>
       <p class="muted" id="modalDeadline" style="font-weight:600;"></p>
 
-      <!-- Entrega por enlace / archivo -->
       <div id="modalFileBox" class="col hidden">
-        <label for="evidenceInput"><strong>Enlace del archivo (Google Drive, foto, PDF, etc.) o nota:</strong></label>
+        <div id="dropZone" class="dropzone" onclick="document.getElementById('evidenceFile').click()">
+          <strong>Arrastrá un archivo acá</strong> o tocá para elegirlo (PDF, imagen, doc, etc.)
+          <div class="muted" id="selectedFileLabel">Ningún archivo seleccionado</div>
+        </div>
+        <input id="evidenceFile" type="file" class="hidden" onchange="handleFileSelected(this.files[0])" />
+
+        <label for="evidenceInput" style="margin-top:0.35rem;"><strong>O pegá un enlace (opcional si subiste archivo):</strong></label>
         <input id="evidenceInput" type="text" placeholder="https://drive.google.com/..." />
       </div>
 
-      <!-- Entrega Multiple Choice -->
       <div id="modalMcBox" class="col hidden">
         <p id="modalMcQuestion" style="font-weight:600; margin:0.25rem 0;"></p>
         <div id="modalMcOptions" class="col"></div>
@@ -233,7 +255,7 @@
 
       <div class="row" style="margin-top:1rem; justify-content:flex-end;">
         <button type="button" class="secondary" onclick="closeSubmitModal()">Cancelar</button>
-        <button type="button" class="success" onclick="confirmSubmit()">Confirmar entrega</button>
+        <button type="button" id="confirmSubmitBtn" class="success" onclick="confirmSubmit()">Confirmar entrega</button>
       </div>
     </div>
   </div>
@@ -246,6 +268,7 @@
     let users = [];
     let currentUser = null;
     let activeTaskForModal = null;
+    let selectedFile = null;
 
     function roleLabel(role) {
       if (role === "admin") return "Admin";
@@ -258,11 +281,8 @@
       const d = new Date(isoString);
       if (Number.isNaN(d.getTime())) return "";
       return d.toLocaleString("es-AR", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit"
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit"
       });
     }
 
@@ -284,7 +304,41 @@
       document.getElementById("taskDueAt").value = "";
     }
 
+    function setupDropZone() {
+      const zone = document.getElementById("dropZone");
+      if (!zone) return;
+
+      ["dragenter", "dragover"].forEach(evt => {
+        zone.addEventListener(evt, e => {
+          e.preventDefault();
+          e.stopPropagation();
+          zone.classList.add("dragover");
+        });
+      });
+
+      ["dragleave", "drop"].forEach(evt => {
+        zone.addEventListener(evt, e => {
+          e.preventDefault();
+          e.stopPropagation();
+          zone.classList.remove("dragover");
+        });
+      });
+
+      zone.addEventListener("drop", e => {
+        const file = e.dataTransfer?.files?.[0];
+        if (file) handleFileSelected(file);
+      });
+    }
+
+    function handleFileSelected(file) {
+      selectedFile = file || null;
+      document.getElementById("selectedFileLabel").textContent = file
+        ? `Archivo listo: ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`
+        : "Ningún archivo seleccionado";
+    }
+
     async function init() {
+      setupDropZone();
       await loadUsers();
       if (users.length > 0) {
         const savedId = localStorage.getItem("emath_user_id");
@@ -327,8 +381,7 @@
       roleBadge.className = "badge role-" + (currentUser?.role || "student");
 
       document.getElementById("pointsBadge").textContent = `Saldo: ${currentUser?.points_balance ?? 0} pts`;
-      document.getElementById("subtitle").textContent =
-        `Sesión activa como ${currentUser?.full_name || ""}`;
+      document.getElementById("subtitle").textContent = `Sesión activa como ${currentUser?.full_name || ""}`;
 
       document.getElementById("adminPanel").classList.toggle("hidden", !isAdmin);
       document.getElementById("createTaskPanel").classList.toggle("hidden", !isTeacher);
@@ -362,30 +415,22 @@
       const is_open = document.getElementById("taskIsOpen").checked;
       const description = document.getElementById("taskDesc").value.trim();
 
-      if (!title || !points_reward) return alert("Completá título y puntos.");
+      if (!title || Number.isNaN(points_reward)) return alert("Completá título y puntos.");
 
       const payload = {
         title,
         points_reward,
         task_type,
-        description,
+        description: description || null,
         is_open,
         due_at: dueRaw ? new Date(dueRaw).toISOString() : null
       };
 
       if (task_type === "multiple_choice") {
         const mc_question = document.getElementById("mcQuestion").value.trim();
-        const opts = [
-          document.getElementById("mcOpt0").value.trim(),
-          document.getElementById("mcOpt1").value.trim(),
-          document.getElementById("mcOpt2").value.trim(),
-          document.getElementById("mcOpt3").value.trim()
-        ];
+        const opts = [0,1,2,3].map(i => document.getElementById(`mcOpt${i}`).value.trim());
         const mc_correct_index = parseInt(document.getElementById("mcCorrect").value, 10);
-
-        if (!mc_question || opts.some(o => !o)) {
-          return alert("Completá la pregunta y las 4 opciones.");
-        }
+        if (!mc_question || opts.some(o => !o)) return alert("Completá la pregunta y las 4 opciones.");
         payload.mc_question = mc_question;
         payload.mc_options = opts;
         payload.mc_correct_index = mc_correct_index;
@@ -399,25 +444,24 @@
       document.getElementById("taskDueAt").value = "";
       document.getElementById("taskIsOpen").checked = true;
       document.getElementById("mcQuestion").value = "";
-      ["mcOpt0", "mcOpt1", "mcOpt2", "mcOpt3"].forEach(id => document.getElementById(id).value = "");
+      [0,1,2,3].forEach(i => document.getElementById(`mcOpt${i}`).value = "");
       await refreshAll();
     }
 
     async function toggleAssignmentOpen(taskId, nextOpenState) {
-      const { error } = await db
-        .from("assignments")
-        .update({ is_open: nextOpenState })
-        .eq("id", taskId);
+      const { error } = await db.from("assignments").update({ is_open: nextOpenState }).eq("id", taskId);
       if (error) return alert("No se pudo cambiar el estado: " + error.message);
       await refreshAll();
     }
 
     function openSubmitModal(task) {
-      if (!canStudentSubmit(task)) {
-        return alert("Esta actividad está cerrada o ya venció el límite de entrega.");
-      }
+      if (!canStudentSubmit(task)) return alert("Esta actividad está cerrada o ya venció el límite de entrega.");
 
       activeTaskForModal = task;
+      selectedFile = null;
+      document.getElementById("evidenceFile").value = "";
+      document.getElementById("selectedFileLabel").textContent = "Ningún archivo seleccionado";
+
       document.getElementById("modalTitle").textContent = task.title;
       document.getElementById("modalDesc").textContent = task.description || "";
       document.getElementById("modalDeadline").textContent = task.due_at
@@ -449,67 +493,94 @@
 
     function closeSubmitModal() {
       activeTaskForModal = null;
+      selectedFile = null;
       document.getElementById("submitModal").classList.add("hidden");
     }
 
     async function confirmSubmit() {
       if (!activeTaskForModal || !currentUser) return;
-
       const task = activeTaskForModal;
       if (!canStudentSubmit(task)) {
         closeSubmitModal();
         return alert("La actividad cerró o venció el límite antes de confirmar.");
       }
 
-      const nowIso = new Date().toISOString();
-      const payload = {
-        assignment_id: task.id,
-        student_id: currentUser.id,
-        status: "pending",
-        submitted_at: nowIso
-      };
+      const btn = document.getElementById("confirmSubmitBtn");
+      btn.disabled = true;
 
-      if (task.task_type === "multiple_choice") {
-        const selected = document.querySelector('input[name="mcChoice"]:checked');
-        if (!selected) return alert("Elegí una opción antes de confirmar.");
-        const selectedIdx = parseInt(selected.value, 10);
-        payload.mc_selected_index = selectedIdx;
-        const isRight = selectedIdx === task.mc_correct_index;
-        payload.evidence_url = `Opción ${String.fromCharCode(65 + selectedIdx)} (${isRight ? "Correcta" : "Incorrecta"})`;
-      } else {
-        const url = document.getElementById("evidenceInput").value.trim();
-        if (!url) return alert("Pegá el enlace o una aclaración de tu entrega antes de confirmar.");
-        payload.evidence_url = url;
+      try {
+        const payload = {
+          assignment_id: task.id,
+          student_id: currentUser.id,
+          status: "pending",
+          submitted_at: new Date().toISOString()
+        };
+
+        if (task.task_type === "multiple_choice") {
+          const selected = document.querySelector('input[name="mcChoice"]:checked');
+          if (!selected) return alert("Elegí una opción antes de confirmar.");
+          const selectedIdx = parseInt(selected.value, 10);
+          payload.mc_selected_index = selectedIdx;
+          const isRight = selectedIdx === task.mc_correct_index;
+          payload.evidence_url = `Opción ${String.fromCharCode(65 + selectedIdx)} (${isRight ? "Correcta" : "Incorrecta"})`;
+        } else {
+          const link = document.getElementById("evidenceInput").value.trim();
+          if (!selectedFile && !link) {
+            return alert("Arrastrá o elegí un archivo, o pegá un enlace antes de confirmar.");
+          }
+
+          if (selectedFile) {
+            const safeName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+            const filePath = `${currentUser.id}/${task.id}/${Date.now()}_${safeName}`;
+            const { error: upErr } = await db.storage
+              .from("submissions")
+              .upload(filePath, selectedFile, { upsert: false });
+            if (upErr) return alert("Error subiendo archivo a Storage: " + upErr.message);
+
+            const { data: pubData } = db.storage.from("submissions").getPublicUrl(filePath);
+            payload.evidence_url = pubData?.publicUrl || filePath;
+          } else {
+            payload.evidence_url = link;
+          }
+        }
+
+        const { error } = await db.from("submissions").insert(payload);
+        if (error) return alert("No se pudo enviar: " + error.message);
+
+        closeSubmitModal();
+        await refreshAll();
+      } finally {
+        btn.disabled = false;
       }
-
-      const { error } = await db.from("submissions").insert(payload);
-      if (error) return alert("No se pudo enviar: " + error.message);
-
-      closeSubmitModal();
-      await refreshAll();
     }
 
     async function cancelSubmission(submissionId) {
       if (!confirm("¿Seguro que querés cancelar esta entrega?")) return;
-      const { error } = await db
-        .from("submissions")
-        .delete()
-        .eq("id", submissionId)
-        .eq("status", "pending");
+      const { error } = await db.from("submissions").delete().eq("id", submissionId).eq("status", "pending");
       if (error) return alert("No se pudo cancelar: " + error.message);
       await refreshAll();
     }
 
-    async function approveSubmission(subId, studentId, points) {
+    async function approveSubmission(subId, studentId, defaultPoints) {
+      const input = document.getElementById(`pointsInput-${subId}`);
+      const pointsToAward = input ? parseInt(input.value, 10) : defaultPoints;
+      if (Number.isNaN(pointsToAward) || pointsToAward < 0) {
+        return alert("Ingresá un puntaje válido (0 o mayor).");
+      }
+
       const { error: upErr } = await db
         .from("submissions")
-        .update({ status: "approved", reviewed_at: new Date().toISOString() })
+        .update({
+          status: "approved",
+          points_awarded: pointsToAward,
+          reviewed_at: new Date().toISOString()
+        })
         .eq("id", subId)
         .eq("status", "pending");
       if (upErr) return alert("Error al aprobar: " + upErr.message);
 
       const { data: student } = await db.from("users").select("points_balance").eq("id", studentId).single();
-      const nuevoSaldo = (student?.points_balance ?? 0) + points;
+      const nuevoSaldo = (student?.points_balance ?? 0) + pointsToAward;
       await db.from("users").update({ points_balance: nuevoSaldo }).eq("id", studentId);
 
       if (currentUser?.id === studentId) await setCurrentUser(studentId);
@@ -519,7 +590,7 @@
     async function rejectSubmission(subId) {
       const { error } = await db
         .from("submissions")
-        .update({ status: "rejected", reviewed_at: new Date().toISOString() })
+        .update({ status: "rejected", points_awarded: 0, reviewed_at: new Date().toISOString() })
         .eq("id", subId)
         .eq("status", "pending");
       if (error) return alert("Error al rechazar: " + error.message);
@@ -543,6 +614,14 @@
       alert("¡Canje solicitado!");
     }
 
+    function renderEvidenceLink(evidenceUrl) {
+      if (!evidenceUrl) return "Sin archivo";
+      if (/^https?:\/\//i.test(evidenceUrl)) {
+        return `<a href="${evidenceUrl}" target="_blank" rel="noopener noreferrer">Abrir archivo / enlace</a>`;
+      }
+      return evidenceUrl;
+    }
+
     async function refreshAll() {
       const isAdmin = currentUser?.role === "admin";
       const isTeacher = currentUser?.role === "teacher" || isAdmin;
@@ -563,11 +642,8 @@
         `).join("");
       }
 
-      // Actividades (si es estudiante, solo ve las habilitadas para no ver actividades precargadas cerradas)
       let tasksQuery = db.from("assignments").select("*").eq("is_active", true);
-      if (!isTeacher) {
-        tasksQuery = tasksQuery.eq("is_open", true);
-      }
+      if (!isTeacher) tasksQuery = tasksQuery.eq("is_open", true);
       const { data: tasks } = await tasksQuery;
 
       const { data: mySubs } = currentUser
@@ -591,7 +667,9 @@
 
         let actionHtml = "";
         if (mySub) {
-          const stText = mySub.status === "approved" ? "Aprobada" : mySub.status === "rejected" ? "Rechazada" : "Pendiente";
+          const stText = mySub.status === "approved"
+            ? `Aprobada (+${mySub.points_awarded ?? t.points_reward} pts)`
+            : mySub.status === "rejected" ? "Rechazada" : "Pendiente";
           actionHtml = `
             <span class="badge status-${mySub.status}">${stText}</span>
             <span class="muted">Entregado: ${formatDateTime(mySub.submitted_at)}</span>
@@ -617,7 +695,7 @@
         return `
           <div class="row item">
             <div style="flex:1; min-width:220px;">
-              <strong>${t.title}</strong> — +${t.points_reward} pts ${openBadge}
+              <strong>${t.title}</strong> — Sugerido: +${t.points_reward} pts ${openBadge}
               <div class="muted">${typeText} · ${deadlineText}${t.description ? " · " + t.description : ""}</div>
             </div>
             <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
@@ -628,29 +706,62 @@
         `;
       }).join("") || "<p class='muted'>No hay actividades disponibles por el momento.</p>";
 
-      // Entregas pendientes para revisar (Profesor / Admin)
+      // Entregas de estudiantes (consultadas por separado para no perder filas si falta algún join)
       if (isTeacher) {
-        const { data: subs } = await db
+        const { data: subs, error: subsErr } = await db
           .from("submissions")
-          .select("id, status, evidence_url, submitted_at, student_id, assignments(title, points_reward), users(full_name)")
-          .eq("status", "pending")
+          .select("*")
           .order("submitted_at", { ascending: false });
 
-        document.getElementById("submissionsList").innerHTML = (subs || []).map(s => `
-          <div class="row item">
-            <div style="flex:1; min-width:220px;">
-              <strong>${s.users?.full_name || "Alumno"}</strong> — ${s.assignments?.title} (+${s.assignments?.points_reward} pts)
-              <div class="muted">Enviado: ${formatDateTime(s.submitted_at)}${s.evidence_url ? ` · ${s.evidence_url}` : ""}</div>
-            </div>
-            <div style="display:flex; gap:0.4rem;">
-              <button class="success" onclick="approveSubmission('${s.id}', '${s.student_id}', ${s.assignments?.points_reward || 0})">Aprobar</button>
-              <button class="danger" onclick="rejectSubmission('${s.id}')">Rechazar</button>
-            </div>
-          </div>
-        `).join("") || "<p class='muted'>No hay entregas pendientes.</p>";
+        if (subsErr) {
+          document.getElementById("submissionsList").innerHTML =
+            `<p class="muted">Error cargando entregas: ${subsErr.message}</p>`;
+        } else {
+          const usersMap = Object.fromEntries((users || []).map(u => [u.id, u]));
+          const tasksMap = Object.fromEntries((tasks || []).map(t => [t.id, t]));
+
+          // Si el docente tiene actividades cerradas, traemos sus títulos faltantes
+          const missingTaskIds = [...new Set((subs || []).map(s => s.assignment_id).filter(id => id && !tasksMap[id]))];
+          if (missingTaskIds.length > 0) {
+            const { data: extraTasks } = await db.from("assignments").select("id, title, points_reward").in("id", missingTaskIds);
+            (extraTasks || []).forEach(t => { tasksMap[t.id] = t; });
+          }
+
+          document.getElementById("submissionsList").innerHTML = (subs || []).map(s => {
+            const studentName = usersMap[s.student_id]?.full_name || "Alumno";
+            const taskObj = tasksMap[s.assignment_id];
+            const taskTitle = taskObj?.title || "Actividad";
+            const suggestedPts = taskObj?.points_reward ?? 0;
+
+            const statusBadge = s.status === "approved"
+              ? `<span class="badge status-approved">Aprobada (+${s.points_awarded ?? suggestedPts} pts)</span>`
+              : s.status === "rejected"
+                ? `<span class="badge status-rejected">Rechazada</span>`
+                : `<span class="badge status-pending">Pendiente</span>`;
+
+            const reviewControls = s.status === "pending"
+              ? `
+                <input id="pointsInput-${s.id}" type="number" min="0" value="${suggestedPts}" style="width:76px;" title="Puntos a otorgar" />
+                <button class="success" onclick="approveSubmission('${s.id}', '${s.student_id}', ${suggestedPts})">Aprobar</button>
+                <button class="danger" onclick="rejectSubmission('${s.id}')">Rechazar</button>
+              `
+              : "";
+
+            return `
+              <div class="row item">
+                <div style="flex:1; min-width:240px;">
+                  <strong>${studentName}</strong> — ${taskTitle} ${statusBadge}
+                  <div class="muted">Enviado: ${formatDateTime(s.submitted_at)} · ${renderEvidenceLink(s.evidence_url)}</div>
+                </div>
+                <div class="row" style="gap:0.4rem;">
+                  ${reviewControls}
+                </div>
+              </div>
+            `;
+          }).join("") || "<p class='muted'>No hay entregas registradas todavía.</p>";
+        }
       }
 
-      // Recompensas
       const { data: rewards } = await db.from("rewards").select("*").eq("is_active", true);
       document.getElementById("rewardsList").innerHTML = (rewards || []).map(r => `
         <div class="row item">
