@@ -124,7 +124,7 @@
           <option value="student">Estudiante</option>
           <option value="teacher">Profesor</option>
         </select>
-        <button onclick="createUser()">Agregar usuario</button>
+        <button type="button" onclick="createUser()">Agregar usuario</button>
       </div>
       <div id="usersAdminList"></div>
     </div>
@@ -168,7 +168,7 @@
             </select>
           </div>
         </div>
-        <div><button onclick="createAssignment()">Guardar actividad</button></div>
+        <div><button type="button" onclick="createAssignment()">Guardar actividad</button></div>
       </div>
     </div>
 
@@ -193,4 +193,40 @@
       <div id="modalFileBox" class="col hidden">
         <div id="dropZone" class="dropzone" onclick="document.getElementById('evidenceFile').click()">
           <strong>Arrastrá un archivo acá</strong> o tocá para elegirlo
-          <div class
+          <div class="muted" id="selectedFileLabel">Ningún archivo seleccionado</div>
+        </div>
+        <input id="evidenceFile" type="file" class="hidden" onchange="handleFileSelected(this.files[0])" />
+        <label for="evidenceInput" style="margin-top:0.35rem;"><strong>O pegá un enlace:</strong></label>
+        <input id="evidenceInput" type="text" placeholder="https://drive.google.com/..." />
+      </div>
+      <div id="modalMcBox" class="col hidden">
+        <p id="modalMcQuestion" style="font-weight:600; margin:0.25rem 0;"></p>
+        <div id="modalMcOptions" class="col"></div>
+      </div>
+      <div class="row" style="margin-top:1rem; justify-content:flex-end;">
+        <button type="button" class="secondary" onclick="closeSubmitModal()">Cancelar</button>
+        <button type="button" id="confirmSubmitBtn" class="success" onclick="confirmSubmit()">Confirmar entrega</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://mesmtchmcxlothtunhan.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_m72yVe0g-ouWS-2f87JjRw_EmBp5d82";
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let users = [], currentUser = null, activeTaskForModal = null, selectedFile = null;
+
+    function roleLabel(role) {
+      return role === "admin" ? "Admin" : role === "teacher" ? "Profesor" : "Estudiante";
+    }
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function escapeJsSingle(str) {
+      return String(str ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    }
+    async function sha256Hex(text) {
+      const buf = new TextEncoder().encode(text);
+      const hash = await crypto.subtle.digest("SHA-256", buf);
+      return [...new Uint8Array(hash)].map(b
