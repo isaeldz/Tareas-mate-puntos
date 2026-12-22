@@ -3,230 +3,121 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Puntos de Matemática</title>
+  <title>Plataforma Escolar</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --warning: #d97706;
+    }
     * { box-sizing: border-box; }
     body {
-      font-family: system-ui, -apple-system, sans-serif;
-      max-width: 940px;
-      margin: 1rem auto;
-      padding: 0 1rem 3rem;
-      background: #f1f5f9;
-      color: #0f172a;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 1.25rem 1rem 3rem;
+      background: var(--bg);
+      color: var(--text);
     }
-    h1 { margin-bottom: 0.25rem; }
-    h2 { margin-top: 0; font-size: 1.15rem; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
+    h3 { margin: 0 0 0.5rem; font-size: 0.98rem; color: var(--muted); }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;
+    }
     .card {
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 1rem 1.25rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.1rem 1.25rem;
       margin-bottom: 1rem;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
-    .col { display: flex; flex-direction: column; gap: 0.5rem; }
-    .item { padding: 0.75rem 0; border-bottom: 1px solid #f1f5f9; }
+    .row-start { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+    .col { display: flex; flex-direction: column; gap: 0.55rem; }
+    .item {
+      padding: 0.75rem 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
     .item:last-child { border-bottom: none; }
     button {
       cursor: pointer; border: none; border-radius: 8px;
-      padding: 0.5rem 0.9rem; background: #2563eb; color: #fff;
-      font-weight: 600; font-size: 0.9rem;
+      padding: 0.52rem 0.95rem; background: var(--primary); color: #fff;
+      font-weight: 600; font-size: 0.9rem; transition: background 0.15s ease;
     }
-    button.secondary { background: #e2e8f0; color: #0f172a; }
-    button.success { background: #16a34a; }
-    button.danger { background: #dc2626; }
-    button.warning { background: #d97706; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button:hover:not(:disabled) { background: var(--primary-hover); }
+    button.secondary { background: #e2e8f0; color: var(--text); }
+    button.secondary:hover:not(:disabled) { background: #cbd5e1; }
+    button.success { background: var(--success); }
+    button.danger { background: var(--danger); }
+    button.warning { background: var(--warning); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     input, select, textarea {
-      padding: 0.5rem 0.65rem; border: 1px solid #cbd5e1;
-      border-radius: 8px; font-size: 0.95rem; font-family: inherit;
+      padding: 0.52rem 0.7rem; border: 1px solid #cbd5e1;
+      border-radius: 8px; font-size: 0.93rem; font-family: inherit;
+      background: #fff; color: var(--text);
     }
     textarea { width: 100%; resize: vertical; }
+    .avatar {
+      width: 44px; height: 44px; border-radius: 999px;
+      object-fit: cover; border: 1px solid var(--border); background: #e2e8f0;
+      flex-shrink: 0;
+    }
+    .avatar-lg { width: 72px; height: 72px; }
+    .points-icon { width: 18px; height: 18px; border-radius: 4px; object-fit: cover; vertical-align: middle; }
     .badge {
-      display: inline-block; background: #dbeafe; color: #1e40af;
-      padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      background: #dbeafe; color: #1e40af;
+      padding: 0.25rem 0.65rem; border-radius: 999px;
+      font-size: 0.82rem; font-weight: 600;
     }
     .badge.role-admin { background: #fef3c7; color: #92400e; }
     .badge.role-teacher { background: #dcfce7; color: #166534; }
-    .badge.status-pending { background: #fef9c3; color: #854d0e; }
-    .badge.status-approved { background: #dcfce7; color: #166534; }
-    .badge.status-rejected { background: #fee2e2; color: #991b1b; }
-    .badge.open-yes { background: #dcfce7; color: #166534; }
-    .badge.open-no { background: #fee2e2; color: #991b1b; }
-    .muted { color: #64748b; font-size: 0.88rem; }
+    .badge.role-vip { background: #f3e8ff; color: #6b21a8; }
+    .badge.blocked { background: #fee2e2; color: #991b1b; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
     .hidden { display: none !important; }
-    .mc-box {
-      margin-top: 0.45rem; padding: 0.6rem 0.75rem; border-radius: 8px;
-      background: #f8fafc; border: 1px solid #e2e8f0; font-size: 0.9rem;
+    .tabs { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .tab {
+      background: #e2e8f0; color: var(--text);
+      padding: 0.48rem 0.9rem; border-radius: 10px; font-weight: 600; font-size: 0.9rem;
     }
-    .mc-opt { padding: 0.15rem 0; }
-    .mc-chosen { font-weight: 700; color: #1d4ed8; }
-    .mc-correct { font-weight: 700; color: #15803d; }
-    .dropzone {
-      border: 2px dashed #94a3b8; border-radius: 10px; padding: 1rem;
-      text-align: center; background: #f8fafc; cursor: pointer;
+    .tab.active { background: var(--primary); color: #fff; }
+    .course-tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; }
+    .course-pill {
+      background: #f8fafc; color: var(--text);
+      border: 1px solid #cbd5e1; padding: 0.38rem 0.8rem;
+      border-radius: 999px; font-size: 0.86rem; font-weight: 600;
     }
-    .dropzone.dragover { border-color: #2563eb; background: #eff6ff; }
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
-      display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 100;
+    .course-pill.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .alert-error {
+      background: #fee2e2; color: #991b1b; border: 1px solid #fecaca;
+      padding: 0.65rem 0.85rem; border-radius: 8px; font-size: 0.9rem;
     }
-    .modal {
-      background: #fff; border-radius: 14px; max-width: 520px; width: 100%;
-      padding: 1.25rem; box-shadow: 0 10px 30px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;
+    .alert-ok {
+      background: #dcfce7; color: #166534; border: 1px solid #bbf7d0;
+      padding: 0.65rem 0.85rem; border-radius: 8px; font-size: 0.9rem;
     }
-    .option-label {
-      display: flex; align-items: center; gap: 0.5rem;
-      padding: 0.55rem 0.7rem; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer;
-    }
-    .option-label input { margin: 0; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.75rem; }
   </style>
 </head>
 <body>
-  <h1>Puntos de Matemática</h1>
-  <p class="muted" id="subtitle">Iniciá sesión con tu usuario y contraseña.</p>
-
-  <div class="card" id="loginCard" style="max-width: 440px; margin: 1.5rem auto;">
-    <h2>Iniciar sesión</h2>
-    <div class="col">
-      <label for="loginUsername"><strong>Usuario</strong></label>
-      <input id="loginUsername" type="text" placeholder="Ej: profe o alumno1" autocomplete="username" />
-      <label for="loginPassword"><strong>Contraseña</strong></label>
-      <input id="loginPassword" type="password" placeholder="Tu contraseña" autocomplete="current-password" />
-      <button type="button" id="loginBtn" onclick="loginWithCredentials()">Ingresar</button>
-      <p class="muted" id="loginError" style="color:#b91c1c; margin:0;"></p>
+  <div class="topbar">
+    <div>
+      <h1 id="platformTitle">Plataforma Escolar</h1>
+      <p class="muted" id="subtitle" style="margin:0.15rem 0 0;">Iniciá sesión con tu email y contraseña.</p>
     </div>
-  </div>
-
-  <div id="appContent" class="hidden">
-    <div class="card">
-      <div class="row">
-        <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-          <strong id="activeUserName">-</strong>
-          <span class="badge" id="roleBadge">-</span>
-        </div>
-        <div class="row" style="gap:0.5rem;">
-          <span class="badge" id="pointsBadge">Saldo: 0 pts</span>
-          <button type="button" class="secondary" onclick="logout()">Cerrar sesión</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="card hidden" id="adminPanel">
-      <h2>Administrar roles y usuarios (Solo Admin)</h2>
-      <div class="row" style="margin-bottom:0.75rem;">
-        <input id="newUserName" type="text" placeholder="Nombre completo" style="flex:1; min-width:160px;" />
-        <input id="newUserUsername" type="text" placeholder="Usuario (login)" style="width:140px;" />
-        <input id="newUserPassword" type="password" placeholder="Contraseña" style="width:140px;" />
-        <select id="newUserRole">
-          <option value="student">Estudiante</option>
-          <option value="teacher">Profesor</option>
-        </select>
-        <button type="button" onclick="createUser()">Agregar usuario</button>
-      </div>
-      <div id="usersAdminList"></div>
-    </div>
-
-    <div class="card hidden" id="createTaskPanel">
-      <h2>Nueva actividad (Profesor / Admin)</h2>
-      <div class="col">
-        <div class="row">
-          <input id="taskTitle" type="text" placeholder="Título (Ej: Guía de funciones lineales)" style="flex:2; min-width:180px;" />
-          <input id="taskPoints" type="number" min="0" value="10" style="width:90px;" />
-          <select id="taskType" onchange="toggleTaskTypeFields()">
-            <option value="file">Adjuntar archivo / enlace</option>
-            <option value="multiple_choice">Multiple Choice</option>
-          </select>
-        </div>
-        <div class="col" style="gap:0.4rem;">
-          <label for="taskDueAt"><strong>Límite de entrega:</strong></label>
-          <div class="row" style="justify-content:flex-start;">
-            <input id="taskDueAt" type="datetime-local" style="flex:1; min-width:220px;" />
-            <button type="button" class="secondary" onclick="clearDueAt()">Sin límite</button>
-          </div>
-          <label style="display:flex; align-items:center; gap:0.4rem; cursor:pointer; margin-top:0.25rem;">
-            <input id="taskIsOpen" type="checkbox" checked />
-            <span><strong>Habilitada desde el inicio</strong></span>
-          </label>
-        </div>
-        <textarea id="taskDesc" rows="2" placeholder="Consigna o aclaraciones (opcional)"></textarea>
-        <div id="mcFields" class="col hidden" style="background:#f8fafc; padding:0.75rem; border-radius:8px; border:1px solid #e2e8f0;">
-          <input id="mcQuestion" type="text" placeholder="Pregunta del multiple choice" />
-          <input id="mcOpt0" type="text" placeholder="Opción A" />
-          <input id="mcOpt1" type="text" placeholder="Opción B" />
-          <input id="mcOpt2" type="text" placeholder="Opción C" />
-          <input id="mcOpt3" type="text" placeholder="Opción D" />
-          <div class="row" style="justify-content:flex-start;">
-            <label for="mcCorrect"><strong>Respuesta correcta:</strong></label>
-            <select id="mcCorrect">
-              <option value="0">Opción A</option>
-              <option value="1">Opción B</option>
-              <option value="2">Opción C</option>
-              <option value="3">Opción D</option>
-            </select>
-          </div>
-        </div>
-        <div><button type="button" onclick="createAssignment()">Guardar actividad</button></div>
-      </div>
-    </div>
-
-    <div class="card"><h2>Actividades</h2><div id="assignmentsList"></div></div>
-
-    <div class="card hidden" id="reviewPanel">
-      <div class="row" style="margin-bottom:0.5rem;">
-        <h2 style="margin:0;">Entregas de estudiantes</h2>
-        <button type="button" class="secondary" onclick="refreshAll()">Actualizar</button>
-      </div>
-      <div id="submissionsList"></div>
-    </div>
-
-    <div class="card"><h2>Tienda de Canjes</h2><div id="rewardsList"></div></div>
-  </div>
-
-  <div id="submitModal" class="modal-backdrop hidden">
-    <div class="modal">
-      <h2 id="modalTitle">Entregar actividad</h2>
-      <p class="muted" id="modalDesc"></p>
-      <p class="muted" id="modalDeadline" style="font-weight:600;"></p>
-      <div id="modalFileBox" class="col hidden">
-        <div id="dropZone" class="dropzone" onclick="document.getElementById('evidenceFile').click()">
-          <strong>Arrastrá un archivo acá</strong> o tocá para elegirlo
-          <div class="muted" id="selectedFileLabel">Ningún archivo seleccionado</div>
-        </div>
-        <input id="evidenceFile" type="file" class="hidden" onchange="handleFileSelected(this.files[0])" />
-        <label for="evidenceInput" style="margin-top:0.35rem;"><strong>O pegá un enlace:</strong></label>
-        <input id="evidenceInput" type="text" placeholder="https://drive.google.com/..." />
-      </div>
-      <div id="modalMcBox" class="col hidden">
-        <p id="modalMcQuestion" style="font-weight:600; margin:0.25rem 0;"></p>
-        <div id="modalMcOptions" class="col"></div>
-      </div>
-      <div class="row" style="margin-top:1rem; justify-content:flex-end;">
-        <button type="button" class="secondary" onclick="closeSubmitModal()">Cancelar</button>
-        <button type="button" id="confirmSubmitBtn" class="success" onclick="confirmSubmit()">Confirmar entrega</button>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const SUPABASE_URL = "https://mesmtchmcxlothtunhan.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_m72yVe0g-ouWS-2f87JjRw_EmBp5d82";
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-    let users = [], currentUser = null, activeTaskForModal = null, selectedFile = null;
-
-    function roleLabel(role) {
-      return role === "admin" ? "Admin" : role === "teacher" ? "Profesor" : "Estudiante";
-    }
-    function escapeHtml(str) {
-      return String(str ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-    }
-    function escapeJsSingle(str) {
-      return String(str ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-    }
-    async function sha256Hex(text) {
-      const buf = new TextEncoder().encode(text);
-      const hash = await crypto.subtle.digest("SHA-256", buf);
-      return [...new Uint8Array(hash)].map(b
+    <div id="headerSession" class="row-start hidden">
+      <img id="headerAvatar" class="avatar" alt="Avatar" />
+      <div>
+        <div style="font-weight:700;" id="headerName">-
